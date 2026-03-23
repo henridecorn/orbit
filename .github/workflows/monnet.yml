@@ -1,0 +1,147 @@
+name: Monnet Software Engineer
+on:
+  workflow_dispatch:
+    inputs:
+      motion_id:
+        description: "Motion ID"
+        required: true
+      prompt:
+        description: "Motion prompt (title + body)"
+        required: true
+      callback_url:
+        description: "Monnet API callback URL"
+        required: true
+
+jobs:
+  execute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Report progress - checkout done
+        run: |
+          curl -s -X POST "${{ inputs.callback_url }}" \
+            -H "Content-Type: application/json" \
+            -H "X-Callback-Secret: ${{ secrets.CALLBACK_SECRET }}" \
+            -d '{"status": "processing", "step": "Checking out repository"}'
+
+      - name: Configure git
+        run: |
+          git config user.name "monnet[bot]"
+          git config user.email "monnet-bot@users.noreply.github.com"
+
+      - name: Report progress - git configured
+        run: |
+          curl -s -X POST "${{ inputs.callback_url }}" \
+            -H "Content-Type: application/json" \
+            -H "X-Callback-Secret: ${{ secrets.CALLBACK_SECRET }}" \
+            -d '{"status": "processing", "step": "Configuring git"}'
+
+      - name: Create branch
+        run: |
+          BRANCH="monnet/motion-${{ inputs.motion_id }}"
+          git checkout -b "$BRANCH"
+          echo "BRANCH=$BRANCH" >> $GITHUB_ENV
+
+      - name: Report progress - branch created
+        run: |
+          curl -s -X POST "${{ inputs.callback_url }}" \
+            -H "Content-Type: application/json" \
+            -H "X-Callback-Secret: ${{ secrets.CALLBACK_SECRET }}" \
+            -d '{"status": "processing", "step": "Creating branch"}'
+
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Report progress - Claude Code installed
+        run: |
+          curl -s -X POST "${{ inputs.callback_url }}" \
+            -H "Content-Type: application/json" \
+            -H "X-Callback-Secret: ${{ secrets.CALLBACK_SECRET }}" \
+            -d '{"status": "processing", "step": "Installing Claude Code"}'
+
+      - name: Write prompt to file
+        run: |
+          cat <<'PROMPT_EOF' > /tmp/motion_prompt.txt
+          ${{ inputs.prompt }}
+          PROMPT_EOF
+
+      - name: Report progress - prompt ready
+        run: |
+          curl -s -X POST "${{ inputs.callback_url }}" \
+            -H "Content-Type: application/json" \
+            -H "X-Callback-Secret: ${{ secrets.CALLBACK_SECRET }}" \
+            -d '{"status": "processing", "step": "Preparing prompt"}'
+
+      - name: Run Claude Code
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          SYSTEM="You are a software engineer working on the Orbit website. If the motion requests code changes, implement them directly. If the motion requests advice, analysis, or a plan, respond in text without modifying files. Always respond in English."
+          claude --dangerously-skip-permissions --system-prompt "$SYSTEM" "$(cat /tmp/motion_prompt.txt)" 2>&1 | tee /tmp/claude_output.txt || true
+
+      - name: Report progress - Claude Code done
+        run: |
+          curl -s -X POST "${{ inputs.callback_url }}" \
+            -H "Content-Type: application/json" \
+            -H "X-Callback-Secret: ${{ secrets.CALLBACK_SECRET }}" \
+            -d '{"status": "processing", "step": "Running Claude Code"}'
+
+      - name: Push and create PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git diff --quiet && git diff --cached --quiet; then
+            echo "No changes made by Claude Code"
+            echo "pr_url=" >> $GITHUB_OUTPUT
+          else
+            head -n 1 /tmp/motion_prompt.txt | sed 's/^[[:space:]]*//' | sed 's/^# //' | xargs > /tmp/pr_title.txt
+            if [ ! -s /tmp/pr_title.txt ]; then
+              echo "Monnet motion ${{ inputs.motion_id }}" > /tmp/pr_title.txt
+            fi
+            git add -A
+            git commit -F /tmp/pr_title.txt || true
+            git push origin "$BRANCH"
+            PR_URL=$(gh pr create \
+              --title "$(cat /tmp/pr_title.txt)" \
+              --body "Automated by Monnet Software Engineer agent." \
+              --base main \
+              --head "$BRANCH" 2>&1) || true
+            echo "pr_url=$PR_URL" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Report progress - PR created
+        run: |
+          curl -s -X POST "${{ inputs.callback_url }}" \
+            -H "Content-Type: application/json" \
+            -H "X-Callback-Secret: ${{ secrets.CALLBACK_SECRET }}" \
+            -d '{"status": "processing", "step": "Pushing and creating PR"}'
+
+      - name: Report result to Monnet
+        if: always()
+        run: |
+          PR_URL="${{ steps.pr.outputs.pr_url }}"
+          CLAUDE_OUTPUT=$(cat /tmp/claude_output.txt 2>/dev/null || echo "")
+
+          if [ -n "$PR_URL" ]; then
+            CONTENT="[Pull request created]($PR_URL)"
+          elif [ -n "$CLAUDE_OUTPUT" ]; then
+            CONTENT="$CLAUDE_OUTPUT (no code changes)"
+          else
+            CONTENT="No output produced"
+          fi
+
+          jq -n --arg status "done" --arg content "$CONTENT" \
+            '{status: $status, content: $content}' > /tmp/payload.json
+
+          curl -s -X POST "${{ inputs.callback_url }}" \
+            -H "Content-Type: application/json" \
+            -H "X-Callback-Secret: ${{ secrets.CALLBACK_SECRET }}" \
+            -d @/tmp/payload.json
