@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orbit — Cleaning Space, One Debris at a Time</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #020714;
+      --surface: #0a1628;
+      --border: rgba(255,255,255,0.08);
+      --accent: #4f8ef7;
+      --accent-glow: rgba(79,142,247,0.35);
+      --accent2: #7c5cfc;
+      --text: #e8edf5;
+      --muted: #7a8ba8;
+      --white: #ffffff;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      line-height: 1.6;
+    }
+
+    /* ── Stars ── */
+    #stars-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* ── NAV ── */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1.1rem 6vw;
+      background: rgba(2, 7, 20, 0.7);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-weight: 700;
+      font-size: 1.3rem;
+      letter-spacing: -0.02em;
+      color: var(--white);
+      text-decoration: none;
+    }
+
+    .logo-icon {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      background: conic-gradient(from 200deg, var(--accent), var(--accent2), var(--accent));
+      box-shadow: 0 0 18px var(--accent-glow);
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .logo-icon::after {
+      content: '';
+      position: absolute;
+      top: 50%; left: 50%;
+      width: 44px; height: 10px;
+      border: 2px solid rgba(255,255,255,0.55);
+      border-radius: 50%;
+      transform: translate(-50%, -50%) rotateX(70deg);
+    }
+
+    nav ul {
+      display: flex;
+      gap: 2.2rem;
+      list-style: none;
+    }
+
+    nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.9rem;
+      transition: color 0.2s;
+    }
+    nav a:hover { color: var(--white); }
+
+    .nav-cta {
+      background: var(--accent);
+      color: var(--white) !important;
+      padding: 0.5rem 1.2rem;
+      border-radius: 2rem;
+      font-weight: 600;
+      font-size: 0.88rem !important;
+      transition: box-shadow 0.2s, transform 0.2s !important;
+    }
+    .nav-cta:hover {
+      box-shadow: 0 0 20px var(--accent-glow);
+      transform: translateY(-1px);
+    }
+
+    /* ── HERO ── */
+    .hero {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 10rem 6vw 6rem;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(79,142,247,0.12);
+      border: 1px solid rgba(79,142,247,0.3);
+      color: var(--accent);
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 0.35rem 1rem;
+      border-radius: 2rem;
+      margin-bottom: 2rem;
+    }
+
+    .hero-badge span { font-size: 1em; }
+
+    h1 {
+      font-size: clamp(2.6rem, 6vw, 5rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.08;
+      color: var(--white);
+      max-width: 820px;
+      margin-bottom: 1.6rem;
+    }
+
+    h1 em {
+      font-style: normal;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero-sub {
+      font-size: clamp(1rem, 2vw, 1.2rem);
+      color: var(--muted);
+      max-width: 540px;
+      margin-bottom: 3rem;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .btn {
+      padding: 0.85rem 2rem;
+      border-radius: 2rem;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s;
+      border: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: var(--white);
+      box-shadow: 0 4px 28px rgba(79,142,247,0.4);
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 36px rgba(79,142,247,0.55);
+    }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-outline:hover {
+      border-color: rgba(255,255,255,0.25);
+      background: rgba(255,255,255,0.04);
+    }
+
+    /* ── ORBIT VISUAL ── */
+    .orbit-visual {
+      position: relative;
+      width: 340px;
+      height: 340px;
+      margin: 5rem auto 0;
+    }
+
+    .planet {
+      position: absolute;
+      top: 50%; left: 50%;
+      width: 90px; height: 90px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #4a7dbf, #1a3258 60%, #0a1628);
+      box-shadow: 0 0 40px rgba(74,125,191,0.5), inset -10px -10px 20px rgba(0,0,0,0.5);
+    }
+
+    .planet-ring {
+      position: absolute;
+      top: 50%; left: 50%;
+      width: 140px; height: 36px;
+      border: 2px solid rgba(100,160,255,0.35);
+      border-radius: 50%;
+      transform: translate(-50%, -50%) rotateX(72deg);
+    }
+
+    .orbit-path {
+      position: absolute;
+      top: 50%; left: 50%;
+      border-radius: 50%;
+      border: 1px dashed rgba(255,255,255,0.1);
+      transform: translate(-50%, -50%);
+    }
+
+    .orbit-path-1 { width: 200px; height: 200px; animation: spin 8s linear infinite; }
+    .orbit-path-2 { width: 290px; height: 290px; animation: spin 14s linear infinite reverse; }
+    .orbit-path-3 { width: 340px; height: 340px; animation: spin 20s linear infinite; }
+
+    .spacecraft {
+      position: absolute;
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      top: 0; left: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    .spacecraft-1 { background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+    .spacecraft-2 { background: #fc5c7d; box-shadow: 0 0 12px rgba(252,92,125,0.8); }
+    .spacecraft-3 { background: #6fcf97; box-shadow: 0 0 12px rgba(111,207,151,0.8); }
+
+    .debris {
+      position: absolute;
+      border-radius: 2px;
+      top: 0; left: 50%;
+      transform: translate(-50%, -50%) rotate(45deg);
+    }
+    .debris-1 { width: 7px; height: 7px; background: rgba(255,255,255,0.25); }
+    .debris-2 { width: 5px; height: 5px; background: rgba(255,255,255,0.2); }
+
+    @keyframes spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+
+    /* ── STATS ── */
+    .stats {
+      position: relative; z-index: 1;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1px;
+      background: var(--border);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .stat {
+      background: var(--bg);
+      padding: 2.5rem 2rem;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 2.6rem;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      color: var(--white);
+      line-height: 1;
+      margin-bottom: 0.4rem;
+    }
+
+    .stat-value span {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    /* ── SECTION COMMON ── */
+    section {
+      position: relative; z-index: 1;
+      padding: 7rem 6vw;
+    }
+
+    .section-label {
+      display: inline-block;
+      color: var(--accent);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 1rem;
+    }
+
+    h2 {
+      font-size: clamp(1.8rem, 3.5vw, 2.8rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--white);
+      margin-bottom: 1rem;
+      line-height: 1.15;
+    }
+
+    h2 em {
+      font-style: normal;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .section-sub {
+      color: var(--muted);
+      font-size: 1.05rem;
+      max-width: 520px;
+      margin-bottom: 3.5rem;
+    }
+
+    /* ── HOW IT WORKS ── */
+    .how-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .step-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 1.2rem;
+      padding: 2rem;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+
+    .step-card:hover {
+      border-color: rgba(79,142,247,0.4);
+      transform: translateY(-4px);
+    }
+
+    .step-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .step-card:hover::before { opacity: 1; }
+
+    .step-number {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.1em;
+      margin-bottom: 1rem;
+    }
+
+    .step-icon {
+      font-size: 2rem;
+      margin-bottom: 1rem;
+      display: block;
+    }
+
+    .step-card h3 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--white);
+      margin-bottom: 0.5rem;
+    }
+
+    .step-card p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.6;
+    }
+
+    /* ── FEATURES ── */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 1.5rem;
+      overflow: hidden;
+    }
+
+    .feature {
+      background: var(--surface);
+      padding: 2.2rem;
+      transition: background 0.2s;
+    }
+    .feature:hover { background: rgba(79,142,247,0.05); }
+
+    .feature-icon {
+      width: 44px; height: 44px;
+      border-radius: 0.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.3rem;
+      margin-bottom: 1.2rem;
+    }
+
+    .icon-blue { background: rgba(79,142,247,0.15); }
+    .icon-purple { background: rgba(124,92,252,0.15); }
+    .icon-green { background: rgba(111,207,151,0.15); }
+    .icon-red { background: rgba(252,92,125,0.15); }
+    .icon-yellow { background: rgba(242,201,76,0.15); }
+    .icon-teal { background: rgba(86,204,242,0.15); }
+
+    .feature h3 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--white);
+      margin-bottom: 0.5rem;
+    }
+
+    .feature p {
+      color: var(--muted);
+      font-size: 0.88rem;
+      line-height: 1.6;
+    }
+
+    /* ── PROBLEM ── */
+    .problem-section {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5rem;
+      align-items: center;
+    }
+
+    @media (max-width: 768px) {
+      .problem-section { grid-template-columns: 1fr; gap: 3rem; }
+      nav ul { display: none; }
+    }
+
+    .debris-visual {
+      position: relative;
+      height: 380px;
+    }
+
+    .debris-orbit {
+      position: absolute;
+      top: 50%; left: 50%;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.06);
+      transform: translate(-50%, -50%);
+    }
+
+    .debris-dot {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(252,92,125,0.7);
+    }
+
+    .earth-core {
+      position: absolute;
+      top: 50%; left: 50%;
+      width: 80px; height: 80px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #3a7bd5, #00209f 60%, #000d3d);
+      box-shadow: 0 0 40px rgba(0,100,255,0.3);
+    }
+
+    /* ── TESTIMONIALS ── */
+    .testimonials-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .testimonial {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 1.2rem;
+      padding: 2rem;
+    }
+
+    .testimonial-text {
+      color: var(--text);
+      font-size: 0.95rem;
+      line-height: 1.7;
+      margin-bottom: 1.5rem;
+      font-style: italic;
+    }
+
+    .testimonial-author {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .avatar {
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .author-name {
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--white);
+    }
+
+    .author-title {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    /* ── CTA ── */
+    .cta-section {
+      text-align: center;
+      padding: 8rem 6vw;
+    }
+
+    .cta-box {
+      max-width: 680px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 2rem;
+      padding: 4rem 3rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cta-box::before {
+      content: '';
+      position: absolute;
+      top: -80px; left: 50%;
+      transform: translateX(-50%);
+      width: 300px; height: 300px;
+      background: radial-gradient(circle, rgba(79,142,247,0.15) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .cta-box h2 { margin-bottom: 1rem; }
+
+    .cta-box p {
+      color: var(--muted);
+      margin-bottom: 2.5rem;
+      font-size: 1.05rem;
+    }
+
+    .email-form {
+      display: flex;
+      gap: 0.75rem;
+      max-width: 420px;
+      margin: 0 auto;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .email-form input {
+      flex: 1;
+      min-width: 200px;
+      padding: 0.85rem 1.3rem;
+      border-radius: 2rem;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.05);
+      color: var(--white);
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .email-form input::placeholder { color: var(--muted); }
+    .email-form input:focus { border-color: var(--accent); }
+
+    /* ── FOOTER ── */
+    footer {
+      position: relative; z-index: 1;
+      border-top: 1px solid var(--border);
+      padding: 2.5rem 6vw;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .footer-copy {
+      color: var(--muted);
+      font-size: 0.83rem;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 1.5rem;
+    }
+
+    .footer-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.83rem;
+      transition: color 0.2s;
+    }
+    .footer-links a:hover { color: var(--white); }
+
+    /* ── GLOW BLOBS ── */
+    .blob {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(100px);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.25;
+    }
+    .blob-1 { width: 600px; height: 600px; background: var(--accent2); top: -200px; left: -200px; }
+    .blob-2 { width: 500px; height: 500px; background: var(--accent); bottom: -200px; right: -100px; }
+  </style>
+</head>
+<body>
+
+<canvas id="stars-canvas"></canvas>
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+
+<!-- NAV -->
+<nav>
+  <a href="#" class="logo">
+    <div class="logo-icon"></div>
+    Orbit
+  </a>
+  <ul>
+    <li><a href="#problem">The Problem</a></li>
+    <li><a href="#how">How It Works</a></li>
+    <li><a href="#tech">Technology</a></li>
+    <li><a href="#cta" class="nav-cta">Get Early Access</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-badge">
+    <span>🛰️</span> Space debris remediation · Est. 2024
+  </div>
+  <h1>Space is getting crowded.<br>We're <em>cleaning it up.</em></h1>
+  <p class="hero-sub">
+    Orbit deploys fleets of autonomous robotic spacecraft to capture, tow, and safely deorbit space debris — protecting satellites, astronauts, and the future of spaceflight.
+  </p>
+  <div class="hero-actions">
+    <a href="#cta" class="btn btn-primary">Get Early Access</a>
+    <a href="#how" class="btn btn-outline">See How It Works</a>
+  </div>
+
+  <!-- Orbit animation -->
+  <div class="orbit-visual">
+    <div class="planet"></div>
+    <div class="planet-ring"></div>
+
+    <div class="orbit-path orbit-path-1">
+      <div class="spacecraft spacecraft-1"></div>
+    </div>
+    <div class="orbit-path orbit-path-2">
+      <div class="spacecraft spacecraft-2"></div>
+      <div class="debris debris-1" style="top: auto; bottom: 0; left: 30%;"></div>
+    </div>
+    <div class="orbit-path orbit-path-3">
+      <div class="spacecraft spacecraft-3"></div>
+      <div class="debris debris-2" style="top: 25%; left: 0;"></div>
+    </div>
+  </div>
+</section>
+
+<!-- STATS -->
+<div class="stats">
+  <div class="stat">
+    <div class="stat-value"><span>27,000+</span></div>
+    <div class="stat-label">tracked debris objects in orbit</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value"><span>1M+</span></div>
+    <div class="stat-label">untracked fragments &gt;1 cm</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value"><span>$1T</span></div>
+    <div class="stat-label">at-risk space economy</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value"><span>36</span></div>
+    <div class="stat-label">debris removals by 2027 (our goal)</div>
+  </div>
+</div>
+
+<!-- PROBLEM -->
+<section id="problem">
+  <div class="problem-section">
+    <div>
+      <span class="section-label">The Problem</span>
+      <h2>Earth's orbit is a <em>junkyard</em> — and it's growing.</h2>
+      <p style="color:var(--muted); margin-bottom: 1.5rem; font-size: 0.95rem; line-height: 1.8;">
+        Since Sputnik in 1957, we've launched thousands of satellites and left their dead hulks behind. Rocket bodies, defunct satellites, and collision fragments now circle Earth at up to 28,000 km/h. A single collision can shatter into tens of thousands of new fragments — triggering a catastrophic chain reaction known as <strong style="color:var(--white);">Kessler Syndrome</strong>.
+      </p>
+      <p style="color:var(--muted); font-size: 0.95rem; line-height: 1.8;">
+        If left unchecked, key orbital shells could become permanently unusable — taking down GPS, weather satellites, and global communications with them. The window to act is now.
+      </p>
+    </div>
+
+    <!-- Debris field visual -->
+    <div class="debris-visual">
+      <div class="earth-core"></div>
+
+      <div class="debris-orbit" style="width:130px;height:130px;">
+        <div class="debris-dot" style="width:6px;height:6px;top:0;left:50%;transform:translate(-50%,-50%)"></div>
+        <div class="debris-dot" style="width:5px;height:5px;bottom:10%;right:15%;transform:translate(50%,50%)"></div>
+      </div>
+      <div class="debris-orbit" style="width:190px;height:190px;">
+        <div class="debris-dot" style="width:8px;height:8px;top:0;left:50%;transform:translate(-50%,-50%)"></div>
+        <div class="debris-dot" style="width:5px;height:5px;top:30%;left:0;transform:translate(-50%,-50%)"></div>
+        <div class="debris-dot" style="width:6px;height:6px;bottom:5%;left:25%;transform:translate(-50%,50%)"></div>
+      </div>
+      <div class="debris-orbit" style="width:260px;height:260px;">
+        <div class="debris-dot" style="width:10px;height:10px;top:5%;left:20%;"></div>
+        <div class="debris-dot" style="width:6px;height:6px;top:0;left:60%;"></div>
+        <div class="debris-dot" style="width:7px;height:7px;bottom:10%;right:10%;"></div>
+        <div class="debris-dot" style="width:5px;height:5px;top:50%;left:0;"></div>
+      </div>
+      <div class="debris-orbit" style="width:340px;height:340px;">
+        <div class="debris-dot" style="width:9px;height:9px;top:0;left:40%;"></div>
+        <div class="debris-dot" style="width:6px;height:6px;top:15%;right:5%;"></div>
+        <div class="debris-dot" style="width:7px;height:7px;bottom:5%;left:35%;"></div>
+        <div class="debris-dot" style="width:5px;height:5px;top:40%;left:2%;"></div>
+        <div class="debris-dot" style="width:8px;height:8px;bottom:20%;right:8%;"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="how" style="background: var(--surface); padding: 7rem 6vw;">
+  <div style="max-width:900px; margin: 0 auto;">
+    <span class="section-label">How It Works</span>
+    <h2>Autonomous. Precise. <em>Relentless.</em></h2>
+    <p class="section-sub">Our ARCHER spacecraft platform operates in fully autonomous missions — from launch to controlled reentry.</p>
+
+    <div class="how-grid">
+      <div class="step-card">
+        <div class="step-number">STEP 01</div>
+        <span class="step-icon">🎯</span>
+        <h3>Target Identification</h3>
+        <p>Our AI-powered ground system analyzes global tracking catalogs to prioritize the highest-risk debris — large objects in congested orbital shells where Kessler risk is greatest.</p>
+      </div>
+      <div class="step-card">
+        <div class="step-number">STEP 02</div>
+        <span class="step-icon">🚀</span>
+        <h3>Autonomous Rendezvous</h3>
+        <p>ARCHER executes orbital maneuvers with sub-meter precision, using lidar and machine vision to approach tumbling, uncooperative targets without human intervention.</p>
+      </div>
+      <div class="step-card">
+        <div class="step-number">STEP 03</div>
+        <span class="step-icon">🦾</span>
+        <h3>Capture & Stabilization</h3>
+        <p>A deployable net and robotic arm system captures and stabilizes the debris object regardless of its rotation state — handling everything from small fragments to rocket bodies.</p>
+      </div>
+      <div class="step-card">
+        <div class="step-number">STEP 04</div>
+        <span class="step-icon">🌍</span>
+        <h3>Controlled Deorbit</h3>
+        <p>ARCHER fires its propulsion system to lower the debris into a disposal orbit for safe atmospheric reentry, burning up over designated ocean zones with zero ground risk.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TECHNOLOGY -->
+<section id="tech">
+  <div style="max-width: 900px; margin: 0 auto;">
+    <span class="section-label">Technology</span>
+    <h2>Built for the <em>hardest</em> problem in space.</h2>
+    <p class="section-sub">Every subsystem of our ARCHER platform is purpose-built for debris remediation at scale.</p>
+
+    <div class="features-grid">
+      <div class="feature">
+        <div class="feature-icon icon-blue">🧠</div>
+        <h3>Onboard AI</h3>
+        <p>Deep neural networks handle rendezvous, pose estimation, and grapple planning in real-time — no waiting for ground control.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon icon-purple">📡</div>
+        <h3>Swarm Coordination</h3>
+        <p>Multiple ARCHER units self-coordinate via inter-satellite links, optimizing mission coverage across orbital shells collaboratively.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon icon-green">♻️</div>
+        <h3>Refuelable Design</h3>
+        <p>ARCHER supports in-orbit refueling, dramatically extending operational lifetime and reducing the cost-per-removal over time.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon icon-red">🕸️</div>
+        <h3>Net & Harpoon Capture</h3>
+        <p>A hybrid capture system handles any debris morphology — from flat solar panels to tumbling cylindrical rocket stages.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon icon-yellow">⚡</div>
+        <h3>Electric Propulsion</h3>
+        <p>High-efficiency Hall-effect thrusters give ARCHER the delta-V budget to chase debris across multiple orbital inclinations per mission.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon icon-teal">🔭</div>
+        <h3>Lidar + Vision</h3>
+        <p>Millimeter-accurate ranging combined with stereo cameras enables safe proximity operations even with no telemetry from the target.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TESTIMONIALS -->
+<section style="background: var(--surface); padding: 7rem 6vw;">
+  <div style="max-width: 900px; margin: 0 auto;">
+    <span class="section-label">What They're Saying</span>
+    <h2>The space community is <em>paying attention.</em></h2>
+    <br>
+    <div class="testimonials-grid">
+      <div class="testimonial">
+        <p class="testimonial-text">"Orbit is tackling the single most important infrastructure challenge for the next century of space use. Their autonomous approach is the only one that can scale."</p>
+        <div class="testimonial-author">
+          <div class="avatar" style="background: rgba(79,142,247,0.2); color: var(--accent);">A</div>
+          <div>
+            <div class="author-name">Dr. Amara Osei</div>
+            <div class="author-title">Chief Scientist, ESA Space Safety Programme</div>
+          </div>
+        </div>
+      </div>
+      <div class="testimonial">
+        <p class="testimonial-text">"We've been tracking debris remediation startups for years. Orbit's ARCHER platform is the first I've seen that could actually be commercially viable at scale."</p>
+        <div class="testimonial-author">
+          <div class="avatar" style="background: rgba(124,92,252,0.2); color: var(--accent2);">R</div>
+          <div>
+            <div class="author-name">Rafael Kimura</div>
+            <div class="author-title">Partner, Constellate Ventures</div>
+          </div>
+        </div>
+      </div>
+      <div class="testimonial">
+        <p class="testimonial-text">"Our constellation operators are desperate for solutions. Orbit is the first company that's come to us with something technically credible and a real business model."</p>
+        <div class="testimonial-author">
+          <div class="avatar" style="background: rgba(111,207,151,0.2); color: #6fcf97;">S</div>
+          <div>
+            <div class="author-name">Sienna Marchetti</div>
+            <div class="author-title">VP Operations, GlobalNet Satellite Services</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-section" id="cta">
+  <div class="cta-box">
+    <span class="section-label">Join the Mission</span>
+    <h2>Be part of the <em>cleanup crew.</em></h2>
+    <p>We're onboarding early partners — satellite operators, government agencies, and mission-aligned investors. Get early access to our debris removal services and help keep orbit open for everyone.</p>
+    <form class="email-form" onsubmit="handleSubmit(event)">
+      <input type="email" placeholder="your@email.com" required />
+      <button type="submit" class="btn btn-primary">Get Access</button>
+    </form>
+    <p id="form-success" style="display:none; color:var(--accent); margin-top:1rem; font-size:0.9rem;">
+      ✓ You're on the list. We'll be in touch.
+    </p>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div>
+    <a href="#" class="logo" style="margin-bottom:0.3rem; display:inline-flex;">
+      <div class="logo-icon"></div>
+      Orbit
+    </a>
+    <p class="footer-copy" style="margin-top:0.4rem;">© 2026 Orbit Space Technologies, Inc. · San Francisco, CA</p>
+  </div>
+  <div class="footer-links">
+    <a href="#">About</a>
+    <a href="#">Careers</a>
+    <a href="#">Press</a>
+    <a href="#">Contact</a>
+    <a href="#">Privacy</a>
+  </div>
+</footer>
+
+<script>
+  // Stars
+  const canvas = document.getElementById('stars-canvas');
+  const ctx = canvas.getContext('2d');
+  let stars = [];
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+
+  function initStars() {
+    stars = [];
+    for (let i = 0; i < 220; i++) {
+      stars.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 1.4,
+        o: Math.random() * 0.7 + 0.15,
+        speed: Math.random() * 0.3 + 0.05,
+        twinkle: Math.random() * Math.PI * 2
+      });
+    }
+  }
+
+  function drawStars(t) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    stars.forEach(s => {
+      s.twinkle += s.speed * 0.02;
+      const opacity = s.o * (0.6 + 0.4 * Math.sin(s.twinkle));
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${opacity})`;
+      ctx.fill();
+    });
+    requestAnimationFrame(drawStars);
+  }
+
+  resize();
+  initStars();
+  drawStars();
+  window.addEventListener('resize', () => { resize(); initStars(); });
+
+  // Form
+  function handleSubmit(e) {
+    e.preventDefault();
+    e.target.style.display = 'none';
+    document.getElementById('form-success').style.display = 'block';
+  }
+</script>
+</body>
+</html>
